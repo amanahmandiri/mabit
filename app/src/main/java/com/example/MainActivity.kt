@@ -253,6 +253,7 @@ private fun QasmPlannerRoot(vm: QasmViewModel = viewModel()) {
                         onTogglePartnerActive = vm::togglePartnerActive,
                         onUpdateReminder = vm::updateReminder,
                         onUpdateReminderSound = vm::updateReminderSound,
+                        onUpdateReminderSoundVolume = vm::updateReminderSoundVolume,
                         onTriggerTestReminder = vm::triggerTestReminder,
                         onShareSchedule = {
                             val shareText = vm.buildShareSummaryText()

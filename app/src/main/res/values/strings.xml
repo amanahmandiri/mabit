@@ -20,4 +20,6 @@
     <string name="action_cancel">Batal</string>
     <string name="notification_channel_name">Pengingat Giliran Safar</string>
     <string name="notification_channel_desc">Pengingat berkala sebelum keberangkatan akhir pekan dan checklist adab pamit.</string>
+    <string name="notification_playback_channel_name">Bunyi Pengingat Safar</string>
+    <string name="notification_playback_channel_desc">Kontrol untuk menghentikan bunyi pengingat yang sedang aktif.</string>
 </resources>

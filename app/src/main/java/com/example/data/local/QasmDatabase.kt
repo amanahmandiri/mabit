@@ -16,7 +16,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ChecklistItemEntity::class,
         AppSettingsEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class QasmDatabase : RoomDatabase() {
@@ -36,6 +36,14 @@ abstract class QasmDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE app_settings ADD COLUMN reminderSoundVolume INTEGER NOT NULL DEFAULT 80"
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: QasmDatabase? = null
 
@@ -45,7 +53,7 @@ abstract class QasmDatabase : RoomDatabase() {
                     context.applicationContext,
                     QasmDatabase::class.java,
                     "qasm_planner.db",
-                ).addMigrations(MIGRATION_1_2)
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { INSTANCE = it }

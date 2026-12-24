@@ -35,12 +35,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,6 +70,7 @@ fun ProfileScreen(
     onTogglePartnerActive: (PartnerEntity, Boolean) -> Unit,
     onUpdateReminder: (Boolean, String) -> Unit,
     onUpdateReminderSound: (Boolean) -> Unit,
+    onUpdateReminderSoundVolume: (Int) -> Unit,
     onTriggerTestReminder: () -> Unit,
     onShareSchedule: () -> Unit,
     onRequestResetData: () -> Unit,
@@ -262,6 +268,9 @@ fun ProfileScreen(
                     AppSettingsEntity.REMINDER_FRIDAY_NOON,
                 )
                 QasmCard(contentPadding = PaddingValues(16.dp)) {
+                    var reminderSoundVolume by remember(state.settings.reminderSoundVolume) {
+                        mutableFloatStateOf(state.settings.reminderSoundVolume.toFloat())
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -308,12 +317,12 @@ fun ProfileScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Bunyi notifikasi",
+                                text = "Bunyi pengingat",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = "Volume mengikuti setelan notifikasi perangkat",
+                                text = "Bunyi terpisah dari volume notifikasi",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -328,6 +337,27 @@ fun ProfileScreen(
                             ),
                         )
                     }
+                    Text(
+                        text = "Volume bunyi: ${reminderSoundVolume.toInt()}%",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "Volume media/master perangkat tetap berlaku; bunyi berhenti otomatis setelah 3 menit.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Slider(
+                        value = reminderSoundVolume,
+                        onValueChange = { reminderSoundVolume = it },
+                        onValueChangeFinished = {
+                            onUpdateReminderSoundVolume(reminderSoundVolume.toInt())
+                        },
+                        valueRange = 0f..100f,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("reminder_sound_volume_slider"),
+                    )
 
                     presets.forEach { preset ->
                         val selected = state.settings.reminderPreset == preset

@@ -81,6 +81,7 @@ data class AppSettingsEntity(
     val reminderEnabled: Boolean = true,
     val reminderPreset: String = REMINDER_FRIDAY_MORNING, // THURSDAY_EVENING, FRIDAY_MORNING, FRIDAY_NOON
     @ColumnInfo(defaultValue = "1") val reminderSoundEnabled: Boolean = true,
+    @ColumnInfo(defaultValue = "80") val reminderSoundVolume: Int = 80,
     val defaultNightsPerTurn: Int = 3,
     val fairnessWindowDays: Int = 30,
     val currentAdviceIndex: Int = 0,

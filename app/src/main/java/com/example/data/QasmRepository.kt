@@ -541,4 +541,10 @@ class QasmRepository(private val db: QasmDatabase) {
             ?: AppSettingsEntity(rotationStartEpochDay = DateUtils.ROTATION_START_JAN_2027.toEpochDay())
         settingsDao.upsert(s.copy(reminderSoundEnabled = enabled))
     }
+
+    suspend fun updateReminderSoundVolume(volume: Int) = withContext(Dispatchers.IO) {
+        val s = settingsDao.getSettings()
+            ?: AppSettingsEntity(rotationStartEpochDay = DateUtils.ROTATION_START_JAN_2027.toEpochDay())
+        settingsDao.upsert(s.copy(reminderSoundVolume = volume.coerceIn(0, 100)))
+    }
 }

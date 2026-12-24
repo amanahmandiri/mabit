@@ -492,9 +492,15 @@ class QasmViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repository.updateReminderSound(enabled)
             showMessage(
-                if (enabled) "Bunyi pengingat diaktifkan; atur volume notifikasi di perangkat."
+                if (enabled) "Bunyi pengingat diaktifkan."
                 else "Bunyi pengingat dimatikan."
             )
+        }
+    }
+
+    fun updateReminderSoundVolume(volume: Int) {
+        viewModelScope.launch {
+            repository.updateReminderSoundVolume(volume)
         }
     }
 

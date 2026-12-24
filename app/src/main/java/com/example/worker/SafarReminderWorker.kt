@@ -4,18 +4,22 @@ import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.media.AudioAttributes
+import android.content.pm.ServiceInfo
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.os.Build
-import android.provider.Settings
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
+import androidx.work.ForegroundInfo
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
@@ -27,6 +31,7 @@ import com.example.data.local.QasmDatabase
 import com.example.util.DateUtils
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.delay
 
 class SafarReminderWorker(
     private val appContext: Context,
@@ -46,7 +51,9 @@ class SafarReminderWorker(
         }
 
         val db = QasmDatabase.getInstance(appContext)
-        val reminderSoundEnabled = db.appSettingsDao().getSettings()?.reminderSoundEnabled ?: true
+        val settings = db.appSettingsDao().getSettings()
+        val reminderSoundEnabled = settings?.reminderSoundEnabled ?: true
+        val reminderSoundVolume = settings?.reminderSoundVolume ?: DEFAULT_SOUND_VOLUME
         val partners = db.partnerDao().getAll().associateBy { it.id }
         val turns = db.scheduleTurnDao().getAll()
         val anchorEpoch = DateUtils.ROTATION_START_JAN_2027.toEpochDay()
@@ -71,8 +78,7 @@ class SafarReminderWorker(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val channelId = if (reminderSoundEnabled) SOUND_CHANNEL_ID else SILENT_CHANNEL_ID
-        val notificationBuilder = NotificationCompat.Builder(appContext, channelId)
+        val notification = NotificationCompat.Builder(appContext, REMINDER_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_my_calendar)
             .setContentTitle("Pengingat Giliran Qasm: $city")
             .setContentText("$dateText • Pamit Jumat $departure. Pastikan checklist adab pamit siap.")
@@ -84,50 +90,111 @@ class SafarReminderWorker(
             )
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(pendingIntent)
+            .setSilent(true)
             .setAutoCancel(true)
+            .build()
 
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O && reminderSoundEnabled) {
-            notificationBuilder.setSound(Settings.System.DEFAULT_NOTIFICATION_URI)
+        NotificationManagerCompat.from(appContext).notify(NOTIFICATION_ID, notification)
+        if (reminderSoundEnabled && reminderSoundVolume > 0) {
+            playReminderSound(city, reminderSoundVolume)
         }
-
-        NotificationManagerCompat.from(appContext).notify(NOTIFICATION_ID, notificationBuilder.build())
         return Result.success()
     }
 
+    private suspend fun playReminderSound(city: String, volume: Int) {
+        val preferences = appContext.getSharedPreferences(SOUND_PREFERENCES, Context.MODE_PRIVATE)
+        preferences.edit().putBoolean(STOP_REQUESTED_KEY, false).apply()
+
+        val stopIntent = PendingIntent.getBroadcast(
+            appContext,
+            STOP_SOUND_REQUEST_CODE,
+            Intent(appContext, StopReminderSoundReceiver::class.java).setAction(ACTION_STOP_SOUND),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val foregroundNotification = NotificationCompat.Builder(appContext, PLAYBACK_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentTitle("Pengingat Safar: $city")
+            .setContentText("Bunyi pengingat aktif (maksimal 3 menit)")
+            .setOngoing(true)
+            .setSilent(true)
+            .addAction(android.R.drawable.ic_media_pause, "Hentikan bunyi", stopIntent)
+            .build()
+
+        val foregroundInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ForegroundInfo(
+                PLAYBACK_NOTIFICATION_ID,
+                foregroundNotification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+            )
+        } else {
+            ForegroundInfo(PLAYBACK_NOTIFICATION_ID, foregroundNotification)
+        }
+        setForeground(foregroundInfo)
+
+        val toneGenerator = ToneGenerator(AudioManager.STREAM_MUSIC, volume.coerceIn(0, 100))
+        val stopAt = SystemClock.elapsedRealtime() + MAX_SOUND_DURATION_MILLIS
+        try {
+            while (
+                SystemClock.elapsedRealtime() < stopAt &&
+                !preferences.getBoolean(STOP_REQUESTED_KEY, false)
+            ) {
+                toneGenerator.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 900)
+                delay(TONE_INTERVAL_MILLIS)
+            }
+        } finally {
+            toneGenerator.stopTone()
+            toneGenerator.release()
+            NotificationManagerCompat.from(appContext).cancel(PLAYBACK_NOTIFICATION_ID)
+        }
+    }
+
     companion object {
-        const val SOUND_CHANNEL_ID = "qasm_safar_reminder_sound_v2"
-        const val SILENT_CHANNEL_ID = "qasm_safar_reminder_silent_v2"
+        const val REMINDER_CHANNEL_ID = "qasm_safar_reminder_v3"
+        const val PLAYBACK_CHANNEL_ID = "qasm_safar_playback_v3"
         const val NOTIFICATION_ID = 2027
+        const val PLAYBACK_NOTIFICATION_ID = 2028
         const val PERIODIC_WORK_NAME = "qasm_weekly_safar_reminder"
         const val TEST_WORK_NAME = "qasm_test_safar_reminder"
+        const val SOUND_PREFERENCES = "safar_reminder_sound"
+        const val STOP_REQUESTED_KEY = "stop_requested"
+        const val ACTION_STOP_SOUND = "com.example.action.STOP_REMINDER_SOUND"
+        const val DEFAULT_SOUND_VOLUME = 80
+        private const val STOP_SOUND_REQUEST_CODE = 1002
+        private const val TONE_INTERVAL_MILLIS = 1_400L
+        private val MAX_SOUND_DURATION_MILLIS = TimeUnit.MINUTES.toMillis(3)
 
         fun ensureNotificationChannel(context: Context) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val manager = context.getSystemService(NotificationManager::class.java) ?: return
-                val sound = NotificationChannel(
-                    SOUND_CHANNEL_ID,
-                    context.getString(R.string.notification_channel_name),
-                    NotificationManager.IMPORTANCE_HIGH,
-                ).apply {
-                    description = context.getString(R.string.notification_channel_desc)
-                    setSound(
-                        Settings.System.DEFAULT_NOTIFICATION_URI,
-                        AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                            .build(),
-                    )
-                }
-                val silent = NotificationChannel(
-                    SILENT_CHANNEL_ID,
+                val reminder = NotificationChannel(
+                    REMINDER_CHANNEL_ID,
                     context.getString(R.string.notification_channel_name),
                     NotificationManager.IMPORTANCE_HIGH,
                 ).apply {
                     description = context.getString(R.string.notification_channel_desc)
                     setSound(null, null)
                 }
-                manager.createNotificationChannels(listOf(sound, silent))
+                val playback = NotificationChannel(
+                    PLAYBACK_CHANNEL_ID,
+                    context.getString(R.string.notification_playback_channel_name),
+                    NotificationManager.IMPORTANCE_LOW,
+                ).apply {
+                    description = context.getString(R.string.notification_playback_channel_desc)
+                    setSound(null, null)
+                }
+                manager.createNotificationChannels(listOf(reminder, playback))
             }
+        }
+    }
+}
+
+class StopReminderSoundReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == SafarReminderWorker.ACTION_STOP_SOUND) {
+            context.getSharedPreferences(
+                SafarReminderWorker.SOUND_PREFERENCES,
+                Context.MODE_PRIVATE,
+            ).edit().putBoolean(SafarReminderWorker.STOP_REQUESTED_KEY, true).apply()
         }
     }
 }
