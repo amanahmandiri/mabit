@@ -9,8 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
-import android.media.AudioManager
-import android.media.ToneGenerator
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.os.Build
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
@@ -26,6 +26,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.MainActivity
 import com.example.R
+import com.example.R.raw.safar_chime
 import com.example.data.local.AppSettingsEntity
 import com.example.data.local.QasmDatabase
 import com.example.util.DateUtils
@@ -131,19 +132,29 @@ class SafarReminderWorker(
         }
         setForeground(foregroundInfo)
 
-        val toneGenerator = ToneGenerator(AudioManager.STREAM_MUSIC, volume.coerceIn(0, 100))
+        val player = MediaPlayer.create(appContext, safar_chime)
+            ?: throw IllegalStateException("Tidak dapat memuat bunyi pengingat safar.")
+        player.setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build(),
+        )
+        val normalizedVolume = volume.coerceIn(0, 100) / 100f
+        player.setVolume(normalizedVolume, normalizedVolume)
+        player.isLooping = true
         val stopAt = SystemClock.elapsedRealtime() + MAX_SOUND_DURATION_MILLIS
         try {
+            player.start()
             while (
                 SystemClock.elapsedRealtime() < stopAt &&
                 !preferences.getBoolean(STOP_REQUESTED_KEY, false)
             ) {
-                toneGenerator.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 900)
-                delay(TONE_INTERVAL_MILLIS)
+                delay(SOUND_STOP_POLL_INTERVAL_MILLIS)
             }
         } finally {
-            toneGenerator.stopTone()
-            toneGenerator.release()
+            if (player.isPlaying) player.stop()
+            player.release()
             NotificationManagerCompat.from(appContext).cancel(PLAYBACK_NOTIFICATION_ID)
         }
     }
@@ -160,7 +171,7 @@ class SafarReminderWorker(
         const val ACTION_STOP_SOUND = "com.example.action.STOP_REMINDER_SOUND"
         const val DEFAULT_SOUND_VOLUME = 80
         private const val STOP_SOUND_REQUEST_CODE = 1002
-        private const val TONE_INTERVAL_MILLIS = 1_400L
+        private const val SOUND_STOP_POLL_INTERVAL_MILLIS = 250L
         private val MAX_SOUND_DURATION_MILLIS = TimeUnit.MINUTES.toMillis(3)
 
         fun ensureNotificationChannel(context: Context) {

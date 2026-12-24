@@ -29,7 +29,7 @@ fun UsageGuideDialog(onDismiss: () -> Unit) {
         "4. Siapkan pamit dan safar" to
             "Di Adab Pamit, pilih jadwal yang sesuai lalu centang persiapan satu per satu. Ketuk ikon catatan untuk mengubah detail; buka bagian doa untuk membaca doa safar.",
         "5. Atur pengingat dan bagikan jadwal" to
-            "Di Profil, aktifkan pengingat dan pilih waktunya. Saklar Bunyi mengaktifkan atau mematikan bunyi; atur kerasnya dengan slider Volume bunyi. Ada tombol Hentikan bunyi pada notifikasi yang sedang berbunyi, dan bunyi berhenti otomatis setelah 3 menit.",
+            "Di Profil, aktifkan pengingat dan pilih waktunya. Saklar Bunyi mengaktifkan atau mematikan bunyi; atur kerasnya dengan slider Volume bunyi. Ada tombol Hentikan bunyi pada notifikasi yang sedang berbunyi, dan denting berhenti otomatis setelah 3 menit.",
     )
 
     AlertDialog(

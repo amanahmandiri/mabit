@@ -343,7 +343,7 @@ fun ProfileScreen(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "Volume media/master perangkat tetap berlaku; bunyi berhenti otomatis setelah 3 menit.",
+                        text = "Volume media/master perangkat tetap berlaku; denting berhenti otomatis setelah 3 menit.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
