@@ -167,12 +167,13 @@ class QasmRepository(private val db: QasmDatabase) {
             startDate = start2027,
             weeks = 104,
             defaultNights = 3,
-            existingManualEpochs = emptySet(),
+            existingManualTurns = emptyList(),
             departureMap = mapOf(
                 subangId to "16:30 WIB",
                 bekasiId to "16:30 WIB",
                 bandungId to "16:30 WIB",
             ),
+            rotationIntervalDays = 0,
         )
         turnDao.insertAll(generated)
 
