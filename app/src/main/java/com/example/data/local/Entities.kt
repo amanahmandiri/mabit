@@ -1,5 +1,6 @@
 package com.example.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -79,6 +80,7 @@ data class AppSettingsEntity(
     val rotationStartEpochDay: Long,
     val reminderEnabled: Boolean = true,
     val reminderPreset: String = REMINDER_FRIDAY_MORNING, // THURSDAY_EVENING, FRIDAY_MORNING, FRIDAY_NOON
+    @ColumnInfo(defaultValue = "1") val reminderSoundEnabled: Boolean = true,
     val defaultNightsPerTurn: Int = 3,
     val fairnessWindowDays: Int = 30,
     val currentAdviceIndex: Int = 0,

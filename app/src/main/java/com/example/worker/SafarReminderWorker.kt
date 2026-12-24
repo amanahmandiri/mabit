@@ -7,7 +7,9 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
 import android.os.Build
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -44,6 +46,7 @@ class SafarReminderWorker(
         }
 
         val db = QasmDatabase.getInstance(appContext)
+        val reminderSoundEnabled = db.appSettingsDao().getSettings()?.reminderSoundEnabled ?: true
         val partners = db.partnerDao().getAll().associateBy { it.id }
         val turns = db.scheduleTurnDao().getAll()
         val anchorEpoch = DateUtils.ROTATION_START_JAN_2027.toEpochDay()
@@ -68,7 +71,8 @@ class SafarReminderWorker(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
+        val channelId = if (reminderSoundEnabled) SOUND_CHANNEL_ID else SILENT_CHANNEL_ID
+        val notificationBuilder = NotificationCompat.Builder(appContext, channelId)
             .setSmallIcon(android.R.drawable.ic_menu_my_calendar)
             .setContentTitle("Pengingat Giliran Qasm: $city")
             .setContentText("$dateText • Pamit Jumat $departure. Pastikan checklist adab pamit siap.")
@@ -78,17 +82,21 @@ class SafarReminderWorker(
                         "Jangan lupa selesaikan checklist nafkah, pamit hangat, dan doa safar."
                 )
             )
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
-            .build()
 
-        NotificationManagerCompat.from(appContext).notify(NOTIFICATION_ID, notification)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O && reminderSoundEnabled) {
+            notificationBuilder.setSound(Settings.System.DEFAULT_NOTIFICATION_URI)
+        }
+
+        NotificationManagerCompat.from(appContext).notify(NOTIFICATION_ID, notificationBuilder.build())
         return Result.success()
     }
 
     companion object {
-        const val CHANNEL_ID = "qasm_safar_reminder"
+        const val SOUND_CHANNEL_ID = "qasm_safar_reminder_sound_v2"
+        const val SILENT_CHANNEL_ID = "qasm_safar_reminder_silent_v2"
         const val NOTIFICATION_ID = 2027
         const val PERIODIC_WORK_NAME = "qasm_weekly_safar_reminder"
         const val TEST_WORK_NAME = "qasm_test_safar_reminder"
@@ -96,14 +104,29 @@ class SafarReminderWorker(
         fun ensureNotificationChannel(context: Context) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val manager = context.getSystemService(NotificationManager::class.java) ?: return
-                val channel = NotificationChannel(
-                    CHANNEL_ID,
+                val sound = NotificationChannel(
+                    SOUND_CHANNEL_ID,
                     context.getString(R.string.notification_channel_name),
-                    NotificationManager.IMPORTANCE_DEFAULT,
+                    NotificationManager.IMPORTANCE_HIGH,
                 ).apply {
                     description = context.getString(R.string.notification_channel_desc)
+                    setSound(
+                        Settings.System.DEFAULT_NOTIFICATION_URI,
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build(),
+                    )
                 }
-                manager.createNotificationChannel(channel)
+                val silent = NotificationChannel(
+                    SILENT_CHANNEL_ID,
+                    context.getString(R.string.notification_channel_name),
+                    NotificationManager.IMPORTANCE_HIGH,
+                ).apply {
+                    description = context.getString(R.string.notification_channel_desc)
+                    setSound(null, null)
+                }
+                manager.createNotificationChannels(listOf(sound, silent))
             }
         }
     }

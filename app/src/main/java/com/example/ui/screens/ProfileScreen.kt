@@ -64,6 +64,7 @@ fun ProfileScreen(
     onEditPartner: (PartnerEntity?, Int) -> Unit,
     onTogglePartnerActive: (PartnerEntity, Boolean) -> Unit,
     onUpdateReminder: (Boolean, String) -> Unit,
+    onUpdateReminderSound: (Boolean) -> Unit,
     onTriggerTestReminder: () -> Unit,
     onShareSchedule: () -> Unit,
     onRequestResetData: () -> Unit,
@@ -299,6 +300,35 @@ fun ProfileScreen(
                     }
 
                     Spacer(Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Bunyi notifikasi",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "Volume mengikuti setelan notifikasi perangkat",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = state.settings.reminderSoundEnabled,
+                            onCheckedChange = onUpdateReminderSound,
+                            modifier = Modifier.testTag("reminder_sound_enabled_switch"),
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                            ),
+                        )
+                    }
+
                     presets.forEach { preset ->
                         val selected = state.settings.reminderPreset == preset
                         Surface(

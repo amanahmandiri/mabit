@@ -488,6 +488,16 @@ class QasmViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun updateReminderSound(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.updateReminderSound(enabled)
+            showMessage(
+                if (enabled) "Bunyi pengingat diaktifkan; atur volume notifikasi di perangkat."
+                else "Bunyi pengingat dimatikan."
+            )
+        }
+    }
+
     fun triggerTestReminder() {
         SafarReminderScheduler.sendTestReminderNow(getApplication())
         showMessage("Notifikasi tes dijadwalkan melalui WorkManager.")

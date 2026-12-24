@@ -252,6 +252,7 @@ private fun QasmPlannerRoot(vm: QasmViewModel = viewModel()) {
                         onEditPartner = { partner, slot -> editingPartnerPair = partner to slot },
                         onTogglePartnerActive = vm::togglePartnerActive,
                         onUpdateReminder = vm::updateReminder,
+                        onUpdateReminderSound = vm::updateReminderSound,
                         onTriggerTestReminder = vm::triggerTestReminder,
                         onShareSchedule = {
                             val shareText = vm.buildShareSummaryText()
