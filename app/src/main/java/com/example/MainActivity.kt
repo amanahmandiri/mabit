@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -53,6 +54,7 @@ import com.example.ui.components.QasmTopBar
 import com.example.ui.components.SearchSchedulesSheet
 import com.example.ui.components.SlotPickerDialog
 import com.example.ui.components.TurnDetailBottomSheet
+import com.example.ui.components.UsageGuideDialog
 import com.example.ui.screens.CalendarScreen
 import com.example.ui.screens.ChecklistScreen
 import com.example.ui.screens.ProfileScreen
@@ -87,6 +89,7 @@ private fun QasmPlannerRoot(vm: QasmViewModel = viewModel()) {
     var qadhaDetailTarget by remember { mutableStateOf<QadhaRecordEntity?>(null) }
     var showAddManualQadha by remember { mutableStateOf(false) }
     var showSearchSheet by remember { mutableStateOf(false) }
+    var showUsageGuide by remember { mutableStateOf(false) }
     var editingChecklistItem by remember { mutableStateOf<ChecklistItemEntity?>(null) }
     var showResetConfirm by remember { mutableStateOf(false) }
 
@@ -115,6 +118,16 @@ private fun QasmPlannerRoot(vm: QasmViewModel = viewModel()) {
                     title = "QasmPlanner",
                     showLogo = true,
                     actions = {
+                        IconButton(
+                            onClick = { showUsageGuide = true },
+                            modifier = Modifier.testTag("topbar_help_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.HelpOutline,
+                                contentDescription = "Buka panduan penggunaan",
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                         IconButton(
                             onClick = { showSearchSheet = true },
                             modifier = Modifier.testTag("topbar_search_button"),
@@ -370,6 +383,10 @@ private fun QasmPlannerRoot(vm: QasmViewModel = viewModel()) {
             },
             onDismiss = { showSearchSheet = false },
         )
+    }
+
+    if (showUsageGuide) {
+        UsageGuideDialog(onDismiss = { showUsageGuide = false })
     }
 
     editingChecklistItem?.let { item ->
