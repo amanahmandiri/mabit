@@ -1,0 +1,6 @@
+{
+  "name": "QasmPlanner",
+  "description": "Aplikasi manajemen jadwal giliran keluarga lintas kota dengan kalender rotasi akhir pekan, kompensasi qadha, dan checklist adab pamit.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

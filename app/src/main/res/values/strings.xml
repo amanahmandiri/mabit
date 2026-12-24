@@ -1,0 +1,23 @@
+<resources>
+    <string name="app_name">QasmPlanner</string>
+    <string name="nav_calendar">Kalender</string>
+    <string name="nav_rotation">Atur Rotasi</string>
+    <string name="nav_checklist">Adab Pamit</string>
+    <string name="nav_profile">Profil</string>
+    <string name="title_calendar">Jadwal Giliran (Qasm)</string>
+    <string name="title_rotation">Pengaturan Rotasi (Maks 4)</string>
+    <string name="title_checklist">Checklist Pamit &amp; Safar</string>
+    <string name="title_profile">Pasangan &amp; Pengingat</string>
+    <string name="action_apply_pattern">Terapkan Pola Otomatis</string>
+    <string name="action_complete_transition">Selesaikan Transisi &amp; Mulai Safar</string>
+    <string name="action_mark_postponed">Tandai Berhalangan / Tunda</string>
+    <string name="action_search">Cari jadwal</string>
+    <string name="action_profile">Buka profil</string>
+    <string name="action_back">Kembali</string>
+    <string name="action_prev_month">Bulan sebelumnya</string>
+    <string name="action_next_month">Bulan berikutnya</string>
+    <string name="action_save">Simpan</string>
+    <string name="action_cancel">Batal</string>
+    <string name="notification_channel_name">Pengingat Giliran Safar</string>
+    <string name="notification_channel_desc">Pengingat berkala sebelum keberangkatan akhir pekan dan checklist adab pamit.</string>
+</resources>
