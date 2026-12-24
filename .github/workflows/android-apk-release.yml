@@ -47,22 +47,22 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Build signed Release APK
-        run: ./gradlew :app:assembleRelease --no-daemon
+      - name: Run tests and build signed Release APK
+        run: ./gradlew :app:testDebugUnitTest :app:assembleRelease --no-daemon
 
       - name: Copy APK with clean name
-        run: cp app/build/outputs/apk/release/app-release.apk QasmPlanner-v1.5.apk
+        run: cp app/build/outputs/apk/release/app-release.apk QasmPlanner-v1.6.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: QasmPlanner-APK
-          path: QasmPlanner-v1.5.apk
+          path: QasmPlanner-v1.6.apk
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: "${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.5-{0}', github.run_number) }}"
-          name: "QasmPlanner ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.5 Build #{0}', github.run_number) }}"
-          files: QasmPlanner-v1.5.apk
+          tag_name: "${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.6-{0}', github.run_number) }}"
+          name: "QasmPlanner ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.6 Build #{0}', github.run_number) }}"
+          files: QasmPlanner-v1.6.apk
           generate_release_notes: true

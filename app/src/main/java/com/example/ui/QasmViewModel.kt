@@ -262,6 +262,19 @@ class QasmViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(snackbarMessage = msg) }
     }
 
+    suspend fun exportBackup(): String = repository.exportBackup()
+
+    suspend fun restoreBackup(json: String) {
+        val settings = repository.restoreBackup(json)
+        SafarReminderScheduler.scheduleWeeklyReminder(
+            getApplication(),
+            settings.reminderEnabled,
+            settings.reminderPreset,
+        )
+        initializedDraftFromDb = false
+        showMessage("Backup berhasil dipulihkan.")
+    }
+
     // Partner management (max 4)
     fun savePartner(
         existingId: Int?,

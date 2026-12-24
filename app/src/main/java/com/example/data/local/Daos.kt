@@ -90,6 +90,9 @@ interface QadhaDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(record: QadhaRecordEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(records: List<QadhaRecordEntity>)
+
     @Update
     suspend fun update(record: QadhaRecordEntity)
 
@@ -105,6 +108,9 @@ interface QadhaDao {
 
 @Dao
 interface ChecklistDao {
+    @Query("SELECT * FROM checklist_items ORDER BY turnId ASC, orderIndex ASC")
+    suspend fun getAll(): List<ChecklistItemEntity>
+
     @Query("SELECT * FROM checklist_items WHERE turnId = :turnId ORDER BY orderIndex ASC")
     fun observeForTurn(turnId: Int): Flow<List<ChecklistItemEntity>>
 

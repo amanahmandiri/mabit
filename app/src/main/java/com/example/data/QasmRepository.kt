@@ -10,6 +10,7 @@ import com.example.data.local.RotationSlotEntity
 import com.example.data.local.ScheduleTurnEntity
 import com.example.util.DateUtils
 import com.example.util.SimpleDate
+import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -52,6 +53,39 @@ class QasmRepository(private val db: QasmDatabase) {
         partnerDao.clearAll()
         settingsDao.clearAll()
         seedDefaults()
+    }
+
+    suspend fun exportBackup(): String = withContext(Dispatchers.IO) {
+        BackupCodec.encode(
+            BackupData(
+                partners = partnerDao.getAll(),
+                rotationSlots = rotationSlotDao.getAll(),
+                turns = turnDao.getAll(),
+                qadhaRecords = qadhaDao.getAll(),
+                checklistItems = checklistDao.getAll(),
+                settings = settingsDao.getSettings()
+                    ?: AppSettingsEntity(rotationStartEpochDay = DateUtils.ROTATION_START_JAN_2027.toEpochDay()),
+            ),
+        )
+    }
+
+    suspend fun restoreBackup(json: String): AppSettingsEntity = withContext(Dispatchers.IO) {
+        val backup = BackupCodec.decode(json)
+        db.withTransaction {
+            checklistDao.clearAll()
+            qadhaDao.clearAll()
+            turnDao.clearAll()
+            rotationSlotDao.clearAll()
+            partnerDao.clearAll()
+            settingsDao.clearAll()
+            partnerDao.insertAll(backup.partners)
+            rotationSlotDao.upsertAll(backup.rotationSlots)
+            turnDao.insertAll(backup.turns)
+            qadhaDao.insertAll(backup.qadhaRecords)
+            checklistDao.insertAll(backup.checklistItems)
+            settingsDao.upsert(backup.settings)
+        }
+        backup.settings
     }
 
     private suspend fun seedDefaults() {

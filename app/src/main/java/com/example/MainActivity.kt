@@ -1,11 +1,14 @@
 package com.example
 
 import android.content.Intent
+import android.database.sqlite.SQLiteException
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -31,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +42,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
 import com.example.data.local.ChecklistItemEntity
 import com.example.data.local.PartnerEntity
 import com.example.data.local.QadhaRecordEntity
@@ -63,6 +73,24 @@ import com.example.ui.theme.QasmPlannerTheme
 import com.example.ui.theme.QasmTheme
 import com.example.util.DateUtils
 
+private const val MAX_BACKUP_SIZE_BYTES = 10 * 1024 * 1024
+
+private fun InputStream.readBackupText(): String {
+    val output = ByteArrayOutputStream()
+    val buffer = ByteArray(8 * 1024)
+    var totalBytes = 0
+    while (true) {
+        val count = read(buffer)
+        if (count < 0) break
+        totalBytes += count
+        if (totalBytes > MAX_BACKUP_SIZE_BYTES) {
+            throw IOException("Ukuran file backup melebihi 10 MB.")
+        }
+        output.write(buffer, 0, count)
+    }
+    return String(output.toByteArray(), Charsets.UTF_8)
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,6 +108,7 @@ private fun QasmPlannerRoot(vm: QasmViewModel = viewModel()) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
 
     // Modal states
     var editingPartnerPair by remember { mutableStateOf<Pair<PartnerEntity?, Int>?>(null) }
@@ -92,6 +121,53 @@ private fun QasmPlannerRoot(vm: QasmViewModel = viewModel()) {
     var showUsageGuide by remember { mutableStateOf(false) }
     var editingChecklistItem by remember { mutableStateOf<ChecklistItemEntity?>(null) }
     var showResetConfirm by remember { mutableStateOf(false) }
+    var showRestoreBackupConfirm by remember { mutableStateOf(false) }
+
+    val createBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            coroutineScope.launch {
+                try {
+                    val backupJson = vm.exportBackup()
+                    withContext(Dispatchers.IO) {
+                        val output = context.contentResolver.openOutputStream(uri)
+                            ?: throw IOException("Lokasi penyimpanan tidak dapat dibuka.")
+                        output.bufferedWriter(Charsets.UTF_8).use { it.write(backupJson) }
+                    }
+                    vm.showMessage("Backup berhasil disimpan.")
+                } catch (error: IOException) {
+                    vm.showMessage("Backup gagal disimpan: ${error.message ?: "lokasi tidak dapat diakses"}")
+                } catch (error: IllegalArgumentException) {
+                    vm.showMessage("Data backup tidak valid: ${error.message ?: "periksa kembali data"}")
+                } catch (error: SQLiteException) {
+                    vm.showMessage("Data perangkat gagal dibaca untuk backup.")
+                }
+            }
+        }
+    }
+    val restoreBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            coroutineScope.launch {
+                try {
+                    val backupJson = withContext(Dispatchers.IO) {
+                        val input = context.contentResolver.openInputStream(uri)
+                            ?: throw IOException("File backup tidak dapat dibuka.")
+                        input.use { it.readBackupText() }
+                    }
+                    vm.restoreBackup(backupJson)
+                } catch (error: IOException) {
+                    vm.showMessage("File backup gagal dibaca: ${error.message ?: "periksa akses file"}")
+                } catch (error: IllegalArgumentException) {
+                    vm.showMessage(error.message ?: "File backup tidak valid. Data saat ini tetap aman.")
+                } catch (error: SQLiteException) {
+                    vm.showMessage("Pemulihan gagal saat menyimpan data. Data sebelumnya tetap aman.")
+                }
+            }
+        }
+    }
 
     // Back press on secondary tabs returns cleanly to Kalender
     BackHandler(enabled = state.activeTab != QasmTab.CALENDAR) {
@@ -255,6 +331,10 @@ private fun QasmPlannerRoot(vm: QasmViewModel = viewModel()) {
                         onUpdateReminderSound = vm::updateReminderSound,
                         onUpdateReminderSoundVolume = vm::updateReminderSoundVolume,
                         onTriggerTestReminder = vm::triggerTestReminder,
+                        onCreateBackup = {
+                            createBackupLauncher.launch("QasmPlanner-Backup.json")
+                        },
+                        onRestoreBackup = { showRestoreBackupConfirm = true },
                         onShareSchedule = {
                             val shareText = vm.buildShareSummaryText()
                             val sendIntent = Intent(Intent.ACTION_SEND).apply {
@@ -422,6 +502,34 @@ private fun QasmPlannerRoot(vm: QasmViewModel = viewModel()) {
             },
             dismissButton = {
                 TextButton(onClick = { showResetConfirm = false }) { Text("Batal") }
+            },
+        )
+    }
+
+    if (showRestoreBackupConfirm) {
+        AlertDialog(
+            onDismissRequest = { showRestoreBackupConfirm = false },
+            containerColor = QasmTheme.colors.cardSurface,
+            title = { Text("Pulihkan Backup?") },
+            text = {
+                Text(
+                    text = "Data pasangan, jadwal, catatan, dan pengaturan di perangkat akan diganti dengan isi file backup. " +
+                        "Pemulihan hanya diterapkan jika file valid.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showRestoreBackupConfirm = false
+                        restoreBackupLauncher.launch(arrayOf("application/json", "text/json"))
+                    },
+                ) {
+                    Text("Pilih File")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRestoreBackupConfirm = false }) { Text("Batal") }
             },
         )
     }

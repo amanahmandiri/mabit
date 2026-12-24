@@ -25,11 +25,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -73,6 +75,8 @@ fun ProfileScreen(
     onUpdateReminderSoundVolume: (Int) -> Unit,
     onTriggerTestReminder: () -> Unit,
     onShareSchedule: () -> Unit,
+    onCreateBackup: () -> Unit,
+    onRestoreBackup: () -> Unit,
     onRequestResetData: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -429,10 +433,39 @@ fun ProfileScreen(
                     }
                     Text(
                         text = "Seluruh jadwal (${state.turns.size} akhir pekan), antrean qadha (${state.pendingQadhaRecords.size} pending), " +
-                            "dan checklist disimpan privat di perangkat tanpa perlu akun.",
+                            "dan checklist disimpan privat di perangkat. Backup dapat disimpan ke Google Drive melalui pemilih file; " +
+                            "file tidak dienkripsi, jadi simpan hanya di akun pribadi.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = onCreateBackup,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("create_backup_button"),
+                            shape = RoundedCornerShape(14.dp),
+                        ) {
+                            Icon(Icons.Filled.Backup, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Backup", maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = onRestoreBackup,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("restore_backup_button"),
+                            shape = RoundedCornerShape(14.dp),
+                        ) {
+                            Icon(Icons.Filled.UploadFile, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Pulihkan", maxLines = 1)
+                        }
+                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
