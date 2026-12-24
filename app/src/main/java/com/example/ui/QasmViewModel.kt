@@ -360,7 +360,7 @@ class QasmViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun applyRotationPattern() {
+    fun applyRotationPattern(rotationIntervalDays: Int) {
         val draft = _uiState.value.rotationDraftPartnerIds
         if (draft.isEmpty()) {
             showMessage("Pilih minimal 1 pasangan dalam siklus rotasi.")
@@ -371,8 +371,15 @@ class QasmViewModel(application: Application) : AndroidViewModel(application) {
                 orderedPartnerIds = draft,
                 startEpochDay = _uiState.value.settings.rotationStartEpochDay,
                 defaultNights = _uiState.value.settings.defaultNightsPerTurn,
+                rotationIntervalDays = rotationIntervalDays,
             )
-            showMessage("Pola rotasi diterapkan ke jadwal akhir pekan (2027–2028).")
+            showMessage(
+                if (rotationIntervalDays == 0) {
+                    "Pola rotasi mingguan diterapkan ke jadwal (2027–2028)."
+                } else {
+                    "Giliran $rotationIntervalDays hari diterapkan bergiliran (2027–2028)."
+                }
+            )
         }
     }
 
@@ -394,8 +401,11 @@ class QasmViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun restoreTurn(turn: ScheduleTurnEntity) {
+        val settings = _uiState.value.settings
+        val defaultDuration = settings.rotationIntervalDays.takeIf { it > 0 }
+            ?: settings.defaultNightsPerTurn
         viewModelScope.launch {
-            repository.restoreTurn(turn, _uiState.value.settings.defaultNightsPerTurn)
+            repository.restoreTurn(turn, defaultDuration)
             showMessage("Jadwal dipulihkan ke pola normal.")
         }
     }

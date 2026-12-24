@@ -83,6 +83,7 @@ data class AppSettingsEntity(
     @ColumnInfo(defaultValue = "1") val reminderSoundEnabled: Boolean = true,
     @ColumnInfo(defaultValue = "80") val reminderSoundVolume: Int = 80,
     val defaultNightsPerTurn: Int = 3,
+    @ColumnInfo(defaultValue = "0") val rotationIntervalDays: Int = 0,
     val fairnessWindowDays: Int = 30,
     val currentAdviceIndex: Int = 0,
     val lastChecklistCompletedTurnId: Int? = null,

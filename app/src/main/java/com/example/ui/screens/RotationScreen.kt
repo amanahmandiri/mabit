@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
@@ -30,7 +31,9 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -38,6 +41,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,6 +53,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.local.QadhaRecordEntity
@@ -62,7 +70,7 @@ fun RotationScreen(
     onSlotClick: (Int) -> Unit,
     onAddSlotClick: () -> Unit,
     onAddFourthPartnerClick: () -> Unit,
-    onApplyPattern: () -> Unit,
+    onApplyPattern: (Int) -> Unit,
     onQadhaClick: (QadhaRecordEntity) -> Unit,
     onOpenPostponeDialog: () -> Unit,
     onSelectFairnessWindow: (Int) -> Unit,
@@ -71,6 +79,20 @@ fun RotationScreen(
 ) {
     val pendingQadha = state.pendingQadhaRecords
     val completedQadha = state.qadhaRecords.filter { it.status != QadhaRecordEntity.STATUS_PENDING }
+    var selectedIntervalDays by remember(state.settings.rotationIntervalDays) {
+        mutableIntStateOf(state.settings.rotationIntervalDays)
+    }
+    var customIntervalText by remember(state.settings.rotationIntervalDays) {
+        mutableStateOf(
+            state.settings.rotationIntervalDays
+                .takeIf { it > 7 }
+                ?.toString()
+                .orEmpty()
+        )
+    }
+    val customIntervalIsValid = customIntervalText.toIntOrNull()?.let { it in 8..365 } == true
+    val canApplyInterval = customIntervalText.isEmpty() && selectedIntervalDays in 0..7 ||
+        customIntervalIsValid
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -226,15 +248,90 @@ fun RotationScreen(
                     }
 
                     Text(
-                        text = "Ketuk kotak siklus untuk menukar kota, menggeser urutan, atau menghapus slot.",
+                        text = "Ketuk kotak siklus untuk mengubah urutan pasangan. Jika semua tinggal di lokasi yang sama, atur nama kota yang sama di Profil.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "Lama Giliran di Lokasi",
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "Pola Jumat mempertahankan jadwal mingguan. Pilih 1–7 hari atau masukkan 8–365 hari untuk giliran berurutan tanpa jeda; pengaturan berlaku sampai diubah.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        FilterChip(
+                            selected = selectedIntervalDays == 0,
+                            onClick = {
+                                selectedIntervalDays = 0
+                                customIntervalText = ""
+                            },
+                            label = { Text("Jumat") },
+                            modifier = Modifier.testTag("rotation_interval_weekly"),
+                        )
+                        (1..3).forEach { days ->
+                            FilterChip(
+                                selected = selectedIntervalDays == days,
+                                onClick = {
+                                    selectedIntervalDays = days
+                                    customIntervalText = ""
+                                },
+                                label = { Text("$days hari") },
+                                modifier = Modifier.testTag("rotation_interval_${days}_days"),
+                            )
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        (4..7).forEach { days ->
+                            FilterChip(
+                                selected = selectedIntervalDays == days,
+                                onClick = {
+                                    selectedIntervalDays = days
+                                    customIntervalText = ""
+                                },
+                                label = { Text("$days hari") },
+                                modifier = Modifier.testTag("rotation_interval_${days}_days"),
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = customIntervalText,
+                        onValueChange = { input ->
+                            customIntervalText = input.filter(Char::isDigit).take(3)
+                            val parsed = customIntervalText.toIntOrNull()
+                            if (parsed != null && parsed in 8..365) {
+                                selectedIntervalDays = parsed
+                            }
+                        },
+                        label = { Text("Atau jumlah hari lain (8–365)") },
+                        supportingText = {
+                            Text(
+                                if (customIntervalText.isEmpty() && selectedIntervalDays > 7) {
+                                    "Masukkan jumlah hari 8–365."
+                                } else {
+                                    "Giliran berjalan terus, termasuk melewati pergantian bulan."
+                                }
+                            )
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("rotation_custom_interval_days"),
                     )
 
                     Spacer(Modifier.height(2.dp))
                     QasmPrimaryButton(
                         text = "Terapkan Pola Otomatis",
-                        onClick = onApplyPattern,
+                        onClick = { onApplyPattern(selectedIntervalDays) },
+                        enabled = canApplyInterval,
                         modifier = Modifier.testTag("apply_rotation_button"),
                     )
                 }

@@ -23,7 +23,7 @@ fun UsageGuideDialog(onDismiss: () -> Unit) {
         "1. Siapkan data pasangan" to
             "Buka Profil, edit nama, kota, dan waktu pamit. Aktifkan pasangan yang ikut rotasi; slot yang tidak aktif tidak mendapat giliran.",
         "2. Atur urutan giliran" to
-            "Buka Atur Rotasi, ketuk slot untuk memilih pasangan, lalu gunakan Terapkan Pola Otomatis. Tinjau ringkasan keadilan dan catatan qadha di halaman ini.",
+            "Buka Atur Rotasi, ketuk slot untuk memilih urutan pasangan. Pilih pola Jumat seperti biasa atau lama giliran berurutan 1–7 hari; masukkan jumlah hari 8–365 untuk pola lain. Tekan Terapkan Pola Otomatis agar berlaku terus sampai diubah. Untuk lokasi bersama, samakan nama kota tiap pasangan di Profil.",
         "3. Gunakan kalender" to
             "Pilih bulan dengan panah. Ketuk jadwal untuk melihat atau mengubah detailnya. Jika giliran tertunda, tandai alasannya agar catatan qadha dapat dikelola.",
         "4. Siapkan pamit dan safar" to

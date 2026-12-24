@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
+private const val MAX_ROTATION_INTERVAL_DAYS = 365
+
 class QasmRepository(private val db: QasmDatabase) {
 
     private val partnerDao = db.partnerDao()
@@ -285,11 +287,13 @@ class QasmRepository(private val db: QasmDatabase) {
         orderedPartnerIds: List<Int>,
         startEpochDay: Long = DateUtils.ROTATION_START_JAN_2027.toEpochDay(),
         defaultNights: Int = 3,
+        rotationIntervalDays: Int = 0,
     ) = withContext(Dispatchers.IO) {
         val validIds = orderedPartnerIds.take(4).filter { id ->
             partnerDao.getById(id) != null
         }
         if (validIds.isEmpty()) return@withContext
+        val intervalDays = rotationIntervalDays.coerceIn(0, MAX_ROTATION_INTERVAL_DAYS)
 
         rotationSlotDao.clearAll()
         rotationSlotDao.upsertAll(
@@ -300,10 +304,9 @@ class QasmRepository(private val db: QasmDatabase) {
 
         // Preserve manually adjusted / postponed / qadha turns
         val existingAll = turnDao.getAll()
-        val manualEpochs = existingAll
-            .filter { it.startDateEpochDay >= startEpochDay && it.isManuallyAdjusted }
-            .map { it.startDateEpochDay }
-            .toSet()
+        val manualTurns = existingAll.filter {
+            it.endDateEpochDay >= startEpochDay && it.isManuallyAdjusted
+        }
 
         turnDao.deleteUnmodifiedFrom(startEpochDay)
 
@@ -314,8 +317,9 @@ class QasmRepository(private val db: QasmDatabase) {
             startDate = startDate,
             weeks = 104,
             defaultNights = defaultNights.coerceIn(1, 5),
-            existingManualEpochs = manualEpochs,
+            existingManualTurns = manualTurns,
             departureMap = departureMap,
+            rotationIntervalDays = intervalDays,
         )
         turnDao.insertAll(newTurns)
 
@@ -325,6 +329,7 @@ class QasmRepository(private val db: QasmDatabase) {
             currentSettings.copy(
                 rotationStartEpochDay = startEpochDay,
                 defaultNightsPerTurn = defaultNights.coerceIn(1, 5),
+                rotationIntervalDays = intervalDays,
             )
         )
     }
@@ -334,21 +339,36 @@ class QasmRepository(private val db: QasmDatabase) {
         startDate: SimpleDate,
         weeks: Int,
         defaultNights: Int,
-        existingManualEpochs: Set<Long>,
+        existingManualTurns: List<ScheduleTurnEntity>,
         departureMap: Map<Int, String>,
+        rotationIntervalDays: Int,
     ): List<ScheduleTurnEntity> {
-        val fridays = DateUtils.generateFridays(startDate, weeks)
+        val intervalDays = rotationIntervalDays.coerceIn(0, MAX_ROTATION_INTERVAL_DAYS)
+        val scheduleDates = if (intervalDays == 0) {
+            DateUtils.generateFridays(startDate, weeks)
+                .map { it.toEpochDay() to 2L }
+        } else {
+            val horizonDays = weeks * 7
+            val turnCount = (horizonDays + intervalDays - 1) / intervalDays
+            List(turnCount) { index ->
+                (startDate.toEpochDay() + index.toLong() * intervalDays) to
+                    (intervalDays - 1L)
+            }
+        }
         val result = mutableListOf<ScheduleTurnEntity>()
-        fridays.forEachIndexed { idx, friday ->
-            val epoch = friday.toEpochDay()
-            if (epoch !in existingManualEpochs) {
+        scheduleDates.forEachIndexed { idx, (epoch, durationDaysMinusOne) ->
+            val endEpoch = epoch + durationDaysMinusOne
+            val overlapsManualTurn = existingManualTurns.any { manual ->
+                epoch <= manual.endDateEpochDay && endEpoch >= manual.startDateEpochDay
+            }
+            if (!overlapsManualTurn) {
                 val partnerId = rotationPartnerIds[idx % rotationPartnerIds.size]
                 result.add(
                     ScheduleTurnEntity(
                         startDateEpochDay = epoch,
-                        endDateEpochDay = epoch + 2L, // Sunday
+                        endDateEpochDay = endEpoch,
                         partnerId = partnerId,
-                        nightsCount = defaultNights,
+                        nightsCount = if (intervalDays == 0) defaultNights else intervalDays,
                         status = ScheduleTurnEntity.TURN_STATUS_SCHEDULED,
                         departureTime = departureMap[partnerId] ?: "16:30 WIB",
                         isManuallyAdjusted = false,
